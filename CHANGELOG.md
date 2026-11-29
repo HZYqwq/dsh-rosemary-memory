@@ -1,5 +1,17 @@
 # 更新日志
 
+## 0.3.1
+
+- 修复：**压缩检查点被当成用户提问**。DSH 压缩后会追加一条 `source.kind = 'compact-checkpoint'` 的合成 `user/message`；压缩发生在没有打开回合的空档期时，它会被写成一条 user 为英文 preamble 的假 run。已加入 `PSEUDO_USER_KINDS` 白名单
+- 修复：**标题式行被存成结论**。`**③ 两个必须改的点**`、`必须重写的只有三块：` 这类能命中 `DECISION_RE` 的标题／引导句不再入库（新增 `isStatement()` 过滤：过短、以冒号逗号结尾、纯加粗包裹、无谓语且 <26 字）
+- 改进：note 的 `title` 改为取首句（第一个逗号前，≥8 字才用），`body` 保留整句，不再出现 `title == body`
+- 改进：剥离 `结论先说` / `先说结论` / `一句话` 前缀和 `#` 标题符
+- 修复：**同一 bundle 被执行两次会抛 duplicate factory registration**。改名后陈旧模块图会按旧 id 重新请求旧 rev，拿回的不是 JS；`client.js` 加一次性守卫，第二次执行变成 no-op
+- 修复：**并发归纳**。`/digest` 加单飞锁，正在跑时返回 409，避免两个请求同时读写同一批 JSONL
+- 改进：**归纳期间让出事件循环**。每处理完一个会话 `setImmediate` 一次，桌面版宿主被守护进程监督，长时间阻塞看起来像挂死（实测 36 会话仍约 3 秒）
+- 补 `engines.dsh` 版本约束
+- 说明：DSH 压缩只遮蔽（`shadowedSeqs`）原始记录、不删档，所以 digest 仍能读到被压缩掉的完整回合；本次只影响合成检查点那条
+
 ## 0.3.0
 
 - **改名：`dsh-memory` → `dsh-rosemary-memory`**（rosemary 是迷迭香：记忆的香料）。包名、bundle 名、客户端模块 id、导出名全部跟着改；`/dsh-memory/*` 路由前缀保留为别名，旧书签和旧客户端 bundle 不会 404

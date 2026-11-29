@@ -15,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listSessions, readRecords } from './lib/transcript.js';
 import { digestRecords } from './lib/digest.js';
-import { readAll, mergeRuns, mergeNotes, loadState, saveState } from './lib/store.js';
+import { readAll, mergeRuns, mergeNotes, loadState, saveState, noteKey } from './lib/store.js';
 import { recall, brief } from './lib/recall.js';
 import { buildUnits, normalizeConfig, DEFAULT_CONFIG } from './lib/units.js';
 
@@ -134,11 +134,15 @@ async function previewDigest({ sessionId, project, all, limit } = {}) {
   const { plans } = await planDigest({ sessionId, project, all, limit });
   const root = storeRoot();
   const existingRuns = new Set(readAll(root, 'runs').map((record) => record.id));
-  const existingNotes = new Set(readAll(root, 'notes').map((record) => record.id));
+  const storedNotes = readAll(root, 'notes');
+  const existingNotes = new Set(storedNotes.map((record) => record.id));
+  // A note is the fact it states, not the exact wording: without this, a digest
+  // that only strips a "结论：" label would re-add every existing note.
+  const existingNoteKeys = new Set(storedNotes.map((record) => noteKey(record)));
   const preview = plans.map((plan) => {
     if (plan.error) return { sessionId: plan.sessionId, error: plan.error };
     const newRuns = plan.runs.filter((run) => !existingRuns.has(run.id));
-    const newNotes = plan.notes.filter((note) => !existingNotes.has(note.id));
+    const newNotes = plan.notes.filter((note) => !existingNotes.has(note.id) && !existingNoteKeys.has(noteKey(note)));
     const dropped = plan.runs.filter((run) => newRuns.includes(run) && !(run.conclusions?.length || run.errors?.length || run.commands?.length));
     return {
       sessionId: plan.sessionId,
