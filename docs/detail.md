@@ -12,8 +12,9 @@ bili (billion-context) compresses context *inside* a session: its folded summari
 
 1. **Sidebar page**: 🧠 Memory in the left sidebar opens the weighted memory list (playbooks first, expandable to the notes they folded). The 阈值 tab edits both threshold groups.
 2. **Two header buttons**: 归纳新回合 digests finished turns (newest session by default; `all:true` sweeps everything — deterministic, no model call); 重新压缩 re-clusters notes and writes a `data/units.json` snapshot.
-3. **Tools**: `memory_digest` (dry-run by default), `memory_recall`, `memory_remember`, `memory_brief`.
-4. **HTTP**: `GET /dsh-rosemary-memory/status`, `POST /dsh-rosemary-memory/digest`, `GET /dsh-rosemary-memory/recall?q=`, `GET /dsh-rosemary-memory/brief`, `GET /dsh-memory/notes`, `POST /dsh-memory/remember`, `GET /dsh-memory/units?q=`, `POST /dsh-memory/compress`, `GET|POST /dsh-memory/settings`.
+3. **Edit one memory**: every unit has an 编辑 link. Saving changes the wording used by the list, recall and briefs; 还原原文 restores it. Edits live in `data/overrides.json` keyed by the original text, so `notes.jsonl` stays untouched and later digests or re-compression never overwrite them.
+4. **Tools**: `memory_digest` (dry-run by default), `memory_recall`, `memory_remember`, `memory_brief`.
+5. **HTTP**: `GET /dsh-rosemary-memory/status`, `POST /dsh-rosemary-memory/digest`, `GET /dsh-rosemary-memory/recall?q=`, `GET /dsh-rosemary-memory/brief`, `POST /dsh-rosemary-memory/units/edit` (`{key, text}`, empty text restores), `GET /dsh-memory/notes`, `POST /dsh-memory/remember`, `GET /dsh-memory/units?q=`, `POST /dsh-memory/compress`, `GET|POST /dsh-memory/settings`.
 
 Without a session id the button digests only the most recently written session, never the whole machine.
 

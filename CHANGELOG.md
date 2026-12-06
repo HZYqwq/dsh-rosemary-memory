@@ -1,5 +1,14 @@
 # 更新日志
 
+## 0.3.2
+
+- 新增：**记忆可以编辑**。每条记忆（含加权压缩条目）旁边有「编辑」，改完只影响显示、检索与摘要里的措辞，`notes.jsonl` 里的原始记录不动；「还原原文」清掉覆盖层就回到原样
+- 实现方式：覆盖层而不是改写记录 —— `data/overrides.json` 用「项目 + 原文归一化文本」作 key，所以下次归纳、重新压缩、换会话都不会把修改冲掉
+- 检索也走覆盖层：`/recall`、`/brief`、`memory_recall`、`memory_brief`、`/units` 都读同一份应用过 override 的 note 列表
+- 新增路由 `POST /dsh-rosemary-memory/units/edit`（`{key, text}`，text 为空即还原）
+- 界面：标题旁显示「已编辑」，编辑器提示「只改这条记忆的措辞，原始记录不动」
+- `stats` 增加 `edited` 与 `overrides` 两个计数
+
 ## 0.3.1
 
 - 修复：**压缩检查点被当成用户提问**。DSH 压缩后会追加一条 `source.kind = 'compact-checkpoint'` 的合成 `user/message`；压缩发生在没有打开回合的空档期时，它会被写成一条 user 为英文 preamble 的假 run。已加入 `PSEUDO_USER_KINDS` 白名单

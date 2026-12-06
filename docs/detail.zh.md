@@ -12,8 +12,9 @@ bili（billion-context）在**会话内部**压缩上下文：折叠出来的摘
 
 1. **侧边栏页面**：左侧栏点「🧠 记忆」→ 「记忆」页列出加权压缩后的单元（playbook 排前，展开看被压缩掉的原文）；「阈值」页调再压缩阈值与 bili 压缩阈值。
 2. **页头两个按钮**：「归纳新回合」扫描本项目已完成回合（默认最新会话，`all:true` 才全量，确定性、不跑模型）；「重新压缩」重新聚合 units 并写一份 `data/units.json` 快照。
-3. **工具**：`memory_digest`（默认 dry-run）、`memory_recall`、`memory_remember`、`memory_brief`。
-4. **HTTP**：`GET /dsh-rosemary-memory/status`、`POST /dsh-rosemary-memory/digest`、`GET /dsh-rosemary-memory/recall?q=`、`GET /dsh-rosemary-memory/brief`、`GET /dsh-memory/notes`、`POST /dsh-memory/remember`、`GET /dsh-memory/units?q=`、`POST /dsh-memory/compress`、`GET|POST /dsh-memory/settings`。
+3. **改一条记忆**：每条单元旁有「编辑」，保存后列表、检索、摘要都用新措辞；「还原原文」恢复。写入 `data/overrides.json`，`notes.jsonl` 原文不动，后续归纳/重新压缩也不会冲掉。
+4. **工具**：`memory_digest`（默认 dry-run）、`memory_recall`、`memory_remember`、`memory_brief`。
+5. **HTTP**：`GET /dsh-rosemary-memory/status`、`POST /dsh-rosemary-memory/digest`、`GET /dsh-rosemary-memory/recall?q=`、`GET /dsh-rosemary-memory/brief`、`POST /dsh-rosemary-memory/units/edit`（`{key, text}`，text 空即还原）、`GET /dsh-memory/notes`、`POST /dsh-memory/remember`、`GET /dsh-memory/units?q=`、`POST /dsh-memory/compress`、`GET|POST /dsh-memory/settings`。
 
 归纳在没有会话 id 时默认只处理**最近写入的那个会话**，不会一次扫全机器。
 

@@ -15,7 +15,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listSessions, readRecords } from './lib/transcript.js';
 import { digestRecords } from './lib/digest.js';
-import { readAll, mergeRuns, mergeNotes, loadState, saveState, noteKey } from './lib/store.js';
+import {
+  readAll,
+  mergeRuns,
+  mergeNotes,
+  loadState,
+  saveState,
+  noteKey,
+  readOverrides,
+  saveOverrides,
+  applyOverrides,
+} from './lib/store.js';
 import { recall, brief } from './lib/recall.js';
 import { buildUnits, normalizeConfig, DEFAULT_CONFIG } from './lib/units.js';
 
@@ -272,17 +282,28 @@ function saveContextSettings(patch) {
   return contextSettings();
 }
 
+// Every read path goes through here, so an edited note is what search, brief and
+// the compressed view all see — one correction, not one per surface.
+function loadNotes(root, project) {
+  const notes = applyOverrides(readAll(root, 'notes'), readOverrides(root));
+  if (!project || project === '*') return notes;
+  return notes.filter((note) => note.project === project);
+}
+
 function unitsPayload(query = {}) {
   const root = storeRoot();
   const config = memoryConfig();
-  const notes = readAll(root, 'notes').filter(
-    (note) => !query.project || query.project === '*' || note.project === query.project,
-  );
+  const notes = loadNotes(root, query.project);
   const built = buildUnits(notes, {
     config: { ...config, limit: Number(query.limit) || config.limit },
     query: query.q || query.query || '',
   });
-  return { ok: true, storeDir: root, ...built, stats: { ...built.stats, runs: readAll(root, 'runs').length } };
+  return {
+    ok: true,
+    storeDir: root,
+    ...built,
+    stats: { ...built.stats, runs: readAll(root, 'runs').length, overrides: Object.keys(readOverrides(root)).length },
+  };
 }
 
 // Snapshot of the compressed view, so "re-compress" produces a dated file next to
@@ -369,8 +390,7 @@ function makeRouteHandler() {
       if (route === '/notes') {
         const root = storeRoot();
         const limit = Math.max(1, Math.min(200, Number(query.limit) || 50));
-        const notes = readAll(root, 'notes')
-          .filter((note) => !query.project || query.project === '*' || note.project === query.project)
+        const notes = loadNotes(root, query.project)
           .sort((a, b) => (b.at || 0) - (a.at || 0))
           .slice(0, limit);
         return jsonResponse(res, 200, { ok: true, notes });
@@ -408,16 +428,33 @@ function makeRouteHandler() {
         const root = storeRoot();
         const q = query.q || query.query || '';
         if (!q) return jsonResponse(res, 400, { ok: false, error: 'q is required' });
-        const records = [...readAll(root, 'notes'), ...readAll(root, 'runs')];
+        const records = [...loadNotes(root, query.project), ...readAll(root, 'runs')];
         const items = recall(records, q, { limit: Number(query.limit) || 5, project: query.project });
         return jsonResponse(res, 200, { ok: true, query: q, items });
       }
       if (route === '/brief') {
-        const result = brief(readAll(storeRoot(), 'notes'), { project: query.project, budgetTokens: Number(query.budget) || 1200 });
+        const result = brief(loadNotes(storeRoot(), query.project), { project: query.project, budgetTokens: Number(query.budget) || 1200 });
         return jsonResponse(res, 200, { ok: true, ...result });
       }
       if (route === '/units') {
         return jsonResponse(res, 200, unitsPayload(query));
+      }
+      // Edit the wording of one memory without touching the stored record: the
+      // override is keyed by the original text, so it survives later digests and
+      // sending an empty text restores the original.
+      if (route === '/units/edit' && req.method === 'POST') {
+        const body = await readBody(req);
+        const key = String(body.key || '');
+        if (!key.includes('\u0000')) {
+          return jsonResponse(res, 400, { ok: false, error: 'key is required — send the unit.overrideKey from /units' });
+        }
+        const root = storeRoot();
+        const items = readOverrides(root);
+        const text = String(body.text ?? '').replace(/\r\n/g, '\n').trim();
+        if (!text) delete items[key];
+        else items[key] = { text, updatedAt: Date.now() };
+        saveOverrides(root, items);
+        return jsonResponse(res, 200, { ok: true, key, edited: Boolean(text), overrides: Object.keys(items).length });
       }
       if (route === '/compress' && req.method === 'POST') {
         return jsonResponse(res, 200, compactSnapshot());
@@ -484,7 +521,7 @@ export function apply(ctx, config = {}) {
       ),
       async execute(args = {}, exec) {
         const root = storeRoot();
-        const records = [...readAll(root, 'notes'), ...readAll(root, 'runs')];
+        const records = [...loadNotes(root, args.project), ...readAll(root, 'runs')];
         const items = recall(records, args.query, {
           limit: args.limit,
           floor: args.floor,
@@ -528,7 +565,7 @@ export function apply(ctx, config = {}) {
       ),
       async execute(args = {}, exec) {
         const root = storeRoot();
-        const notes = readAll(root, 'notes');
+        const notes = loadNotes(root, '');
         const budgetTokens = args.budgetTokens || 1200;
         const scoped = brief(notes, { project: args.project || projectOf(exec, args), budgetTokens });
         // A cwd that never produced memory would otherwise hand back an empty

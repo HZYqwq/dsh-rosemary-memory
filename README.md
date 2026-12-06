@@ -122,6 +122,8 @@ python -X utf8 tools/make_repo.py --check   # 只检查，不动 git
 
 **侧栏整页**：记忆列表（加权单元 + 权重条 + 出现次数 + 跨会话数 + 展开被压缩原文）｜阈值页（再压缩阈值、bili 上下文阈值）｜页头「归纳新回合」「重新压缩」。
 
+**编辑一条记忆**：每条旁边有「编辑」，改完保存即可 —— 检索、摘要、列表都用新措辞，`notes.jsonl` 里的原始记录不动。「还原原文」清掉覆盖层就回到原样；覆盖层存在 `data/overrides.json`，后续归纳和重新压缩都不会把它冲掉。
+
 **四个宿主工具**：
 
 | 工具 | 作用 |
@@ -165,6 +167,7 @@ GET|POST /dsh-rosemary-memory/settings
   notes.jsonl  每条结论
   units.json   重新压缩的快照
   state.json   归纳时间、阈值
+  overrides.json  手工改写过的记忆（按原文本做键）
 ```
 
 全部 append-only、可 grep、可手改。位置可用 `DSH_ROSEMARY_MEMORY_DIR`（或旧名 `DSH_MEMORY_DIR`）、或 config `storeDir` 覆盖。

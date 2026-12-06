@@ -77,14 +77,31 @@ if (window.__dshRosemaryMemoryLoaded !== true) {
       );
     }
 
-    function UnitRow({ unit, open, onToggle }) {
+    function UnitRow({ unit, open, onToggle, onSave }) {
+      const [editing, setEditing] = React.useState(false);
+      const [draft, setDraft] = React.useState(unit.text);
+      const [saving, setSaving] = React.useState(false);
+      React.useEffect(() => { setDraft(unit.text); }, [unit.text]);
+      const commit = async (text) => {
+        setSaving(true);
+        try {
+          await onSave(unit, text);
+          setEditing(false);
+        } finally {
+          setSaving(false);
+        }
+      };
       return h(
         'div',
         { style: { borderTop: `1px solid ${C.line}`, padding: '14px 0' } },
         h(
           'div',
           { style: { display: 'flex', gap: 10, alignItems: 'baseline' } },
-          h('div', { style: { flex: 1, minWidth: 0 } }, h('div', { style: { fontWeight: 600, color: C.text, fontSize: 14.5, lineHeight: 1.5 } }, unit.title)),
+          h('div', { style: { flex: 1, minWidth: 0 } }, h('div', { style: { fontWeight: 600, color: C.text, fontSize: 14.5, lineHeight: 1.5 } },
+            unit.title,
+            unit.edited
+              ? h('span', { style: { marginLeft: 8, fontSize: 11, fontWeight: 500, color: C.accent } }, '已编辑')
+              : null)),
           h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', color: C.muted, fontSize: 12, whiteSpace: 'nowrap' } },
             h(Bar, { value: unit.weight }),
             h('span', null, unit.weight.toFixed(2)),
@@ -102,7 +119,54 @@ if (window.__dshRosemaryMemoryLoaded !== true) {
             ? h('a', { href: '#', onClick: (event) => { event.preventDefault(); onToggle(); }, style: { color: C.accent, textDecoration: 'none' } },
               open ? '收起原文' : `看被压缩的 ${unit.folded.length} 条`)
             : null,
+          h('a', {
+            href: '#',
+            onClick: (event) => { event.preventDefault(); setEditing(!editing); },
+            style: { color: C.accent, textDecoration: 'none' },
+          }, editing ? '收起编辑' : '编辑'),
         ),
+        editing
+          ? h(
+            'div',
+            { style: { marginTop: 8 } },
+            h('textarea', {
+              value: draft,
+              onChange: (event) => setDraft(event.target.value),
+              rows: 4,
+              style: {
+                width: '100%',
+                boxSizing: 'border-box',
+                padding: '8px 10px',
+                borderRadius: 8,
+                border: `1px solid ${C.accent}`,
+                background: C.bg,
+                color: C.text,
+                font: '13px/1.6 inherit',
+                resize: 'vertical',
+              },
+            }),
+            h(
+              'div',
+              { style: { display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' } },
+              h('button', {
+                onClick: () => commit(draft),
+                disabled: saving,
+                style: { padding: '5px 14px', borderRadius: 7, border: `1px solid ${C.accent}`, background: C.accent, color: '#fff', cursor: 'pointer', fontSize: 12.5, fontFamily: 'inherit' },
+              }, saving ? '保存中…' : '保存'),
+              h('button', {
+                onClick: () => setEditing(false),
+                style: { padding: '5px 12px', borderRadius: 7, border: `1px solid ${C.line}`, background: C.bg, color: C.text, cursor: 'pointer', fontSize: 12.5, fontFamily: 'inherit' },
+              }, '取消'),
+              unit.edited
+                ? h('button', {
+                  onClick: () => commit(''),
+                  style: { padding: '5px 12px', borderRadius: 7, border: `1px solid ${C.line}`, background: C.bg, color: C.muted, cursor: 'pointer', fontSize: 12.5, fontFamily: 'inherit' },
+                }, '还原原文')
+                : null,
+              h('span', { style: { color: C.muted, fontSize: 11.5 } }, '只改这条记忆的措辞，原始记录不动'),
+            ),
+          )
+          : null,
         open
           ? h(
             'div',
@@ -207,6 +271,22 @@ if (window.__dshRosemaryMemoryLoaded !== true) {
           setError(String(err.message || err));
         } finally {
           setBusy('');
+        }
+      };
+
+      const saveUnit = async (unit, text) => {
+        try {
+          await api('/units/edit', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ key: unit.overrideKey, text }),
+          });
+          setError('');
+          setNotice(text ? '已保存修改：检索与摘要都用新措辞，原始记录不变' : '已还原原文');
+          await load(q);
+        } catch (err) {
+          setError(String(err.message || err));
+          throw err;
         }
       };
 
@@ -321,6 +401,7 @@ if (window.__dshRosemaryMemoryLoaded !== true) {
                   unit,
                   open: openId === unit.id,
                   onToggle: () => setOpenId(openId === unit.id ? '' : unit.id),
+                  onSave: saveUnit,
                 })),
           )
           : h(
