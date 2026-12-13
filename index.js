@@ -53,6 +53,11 @@ function homeDir() {
 // or `storeDir` in the bundle config.
 let configuredStoreDir = '';
 
+// Projects that must never be ingested by a digest (e.g. a workspace whose
+// chats should stay out of cross-session memory for now). Matched on the
+// session cwd, path-normalized, so "D:\chat" and "D:/chat/" are the same.
+let configuredExcludes = [];
+
 function storeRoot() {
   return (
     process.env.DSH_ROSEMARY_MEMORY_DIR ||
@@ -75,6 +80,16 @@ function projectOf(exec, args) {
   return args?.project || exec?.cwd || exec?.session?.cwd || '';
 }
 
+function isExcludedProject(project) {
+  const key = normalizePath(project);
+  if (!key) return false;
+  return configuredExcludes.some((entry) => {
+    const blocked = normalizePath(entry);
+    if (!blocked) return false;
+    return key === blocked || key.startsWith(blocked + '\\') || key.startsWith(blocked + '/');
+  });
+}
+
 // Collects sessions to digest: an explicit session id, otherwise every session
 // of the project, newest first. With neither, it falls back to the newest
 // session — a button click or a bare tool call must never sweep the machine.
@@ -84,11 +99,12 @@ function digestSessions({ sessionId, project, all, limit }) {
   if (sessionId) {
     return { home, sessions: listSessions(scope).filter((session) => session.id === sessionId) };
   }
+  const allowed = (session) => !isExcludedProject(session.cwd || project);
   if (!project && all !== true) {
-    const newest = listSessions({ home, all: true, limit: 1 })[0];
+    const newest = listSessions({ home, all: true, limit: 20 }).find(allowed);
     if (newest) return { home, sessions: [newest] };
   }
-  return { home, sessions: listSessions(scope) };
+  return { home, sessions: listSessions(scope).filter(allowed) };
 }
 
 export async function planDigest({ sessionId, project, all, limit } = {}) {
@@ -211,6 +227,7 @@ function status() {
     ok: true,
     home: homeDir(),
     storeDir: root,
+    excludeProjects: configuredExcludes,
     runs: runs.length,
     notes: notes.length,
     sessions: new Set(runs.map((run) => run.sessionId)).size,
@@ -403,7 +420,9 @@ function makeRouteHandler() {
         // it to the most recently written session, which is the one on screen.
         const request = { ...body };
         if (request.all !== true && !request.sessionId && !request.project) {
-          const newest = listSessions({ home: homeDir(), all: true, limit: 1 })[0];
+          const newest = listSessions({ home: homeDir(), all: true, limit: 20 }).find(
+            (session) => !isExcludedProject(session.cwd),
+          );
           if (newest) request.sessionId = newest.id;
         }
         if (digestInFlight) {
@@ -481,6 +500,9 @@ export function apply(ctx, config = {}) {
   // The bundle config wins over the default location, so the store can live on a
   // data drive without touching code (see dsh.bundle.patch.yml).
   configuredStoreDir = String(config?.storeDir || '');
+  configuredExcludes = Array.isArray(config?.excludeProjects)
+    ? config.excludeProjects.map((entry) => String(entry || '')).filter(Boolean)
+    : [];
 
   const tools = [
     {

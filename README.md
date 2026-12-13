@@ -161,6 +161,17 @@ GET|POST /dsh-rosemary-memory/settings
 
 前三个在 `data/state.json`；后两个写进 `~/.config/billion-context/billion-context.json` 的 `compress` 段（保留其他键）。bili 逐请求读取，立即生效。
 
+## 排除某些工作区
+
+不想让某个工作区的对话进入跨会话记忆（比如临时试验、隐私项目），把它加进 bundle config 的 `excludeProjects`：
+
+```yaml
+config:
+  excludeProjects:
+    - D:/chat
+```
+
+侧栏「归纳」按钮、`/digest` 路由和 `memory_digest` 工具都会跳过这些路径（含子目录）下的会话；匹配大小写不敏感。`GET /dsh-rosemary-memory/status` 会回显当前生效的列表。
 ## 数据
 
 ```

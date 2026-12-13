@@ -1,5 +1,10 @@
 # 更新日志
 
+## 0.3.4
+
+- 新增 `excludeProjects`（bundle config）：列出的工作区整段不参与归纳——侧栏按钮、`/digest`、`memory_digest` 工具都会跳过 cwd 命中该路径（或在其子目录下）的会话，被排除的会话永远不会进入跨会话记忆。
+- 匹配按路径归一化、大小写不敏感；默认配置里把 `D:/chat` 排除，改 `dsh.bundle.patch.yml` 的 `config.excludeProjects` 即可增减。
+- `/status` 返回 `excludeProjects`，方便确认当前生效的排除列表。
 ## 0.3.3
 
 - 适配 DSH **0.3.0**：`engines.dsh` 上界从 `<0.3.0-0` 放宽到 `<0.4.0-0`。0.3.0 把宿主 `cordis` 升到 `~4.2.0`，但本插件用到的 `main` / `sidebar.panellist` 插槽、`webServer.register` 前缀路由、`tools.register`（`output: { schema, render }`）签名都未变，0.3.0-rc.1 上实测可直接加载

@@ -10,6 +10,18 @@
 #
 #   config:
 #     storeDir: D:/somewhere/rosemary-data
+#
+# excludeProjects keeps whole workspaces out of a digest. Sessions whose cwd is
+# (or sits under) a listed path are skipped by the button, the /digest route and
+# the memory_digest tool — the excluded chats never enter cross-session memory.
+# Matching is path-normalized and case-insensitive:
+#
+#   config:
+#     excludeProjects:
+#       - D:/chat
 - insert:
     - id: dsh-rosemary-memory
       name: dsh-rosemary-memory
+      config:
+        excludeProjects:
+          - D:/chat
