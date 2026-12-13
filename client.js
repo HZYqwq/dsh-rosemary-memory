@@ -9,11 +9,12 @@
 //
 // Everything is a same-origin fetch to /dsh-rosemary-memory/*, so it keeps working when
 // the UI is opened from a phone through the remote tunnel.
-// A stale module graph can make the shell execute this same bundle URL twice
-// (it logs "duplicate factory registration" and keeps the first module). The
-// guard makes a second execution a no-op instead of a console error.
-if (window.__dshRosemaryMemoryLoaded !== true) {
-  window.__dshRosemaryMemoryLoaded = true;
+// A stale module graph can execute this same bundle twice, and the shell retries
+// a failed sync. Always call load(): a bundle that silently skips the call is
+// reported as "loaded without registering", which breaks the whole page panel.
+// A second execution throws "duplicate factory registration" inside the loader,
+// which is harmless and is swallowed below.
+try {
   window.__ModuleLoader__.load({
   id: 'dsh-rosemary-memory',
   factory: (require) => {
@@ -481,4 +482,7 @@ if (window.__dshRosemaryMemoryLoaded !== true) {
     };
   },
   });
+} catch (err) {
+  const message = String((err && err.message) || err);
+  if (!/duplicate/i.test(message)) throw err;
 }

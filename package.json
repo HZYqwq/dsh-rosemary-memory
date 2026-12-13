@@ -1,6 +1,6 @@
 {
   "name": "dsh-rosemary-memory",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Auditable cross-session memory for DeepSeek Harness: digest finished turns into runs and notes deterministically, compress them by explainable weights, recall them by exact match in any session. No server, no model calls, no vectors.",
   "type": "module",
   "main": "index.js",

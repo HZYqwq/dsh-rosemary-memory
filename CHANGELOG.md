@@ -1,5 +1,11 @@
 # 更新日志
 
+## 0.3.5
+
+- 修复：客户端 bundle 现在**每次都调用** `__ModuleLoader__.load`，只吞掉加载器自己抛的 “duplicate factory registration”。
+- 原因：0.3.4 里用 `window.__dshRosemaryMemoryLoaded` 做过“二次执行直接跳过”的保护；但宿主在同一个页面内重试同步（例如 bundle 版本号变了）时会重新执行同一个文件，这时守卫已经是 true，`load` 根本没被调用，宿主把它判成 `loaded without registering`，整页面板被卸掉。
+- 顺序：先做语法检查，再确认宿主 `/plugins/events` 里 bundle 仍指向本插件，最后用 `set_bundle false → true` 让宿主换新 rev。
+
 ## 0.3.4
 
 - 新增 `excludeProjects`（bundle config）：列出的工作区整段不参与归纳——侧栏按钮、`/digest`、`memory_digest` 工具都会跳过 cwd 命中该路径（或在其子目录下）的会话，被排除的会话永远不会进入跨会话记忆。
